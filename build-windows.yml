@@ -1,0 +1,67 @@
+name: Build PyBrowser for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify project package layout
+        shell: pwsh
+        run: |
+          Write-Host "Workspace: $PWD"
+          if (!(Test-Path "main.py")) { throw "main.py is missing from repository root." }
+          if (!(Test-Path "pybrowser/__init__.py")) { throw "pybrowser/__init__.py is missing. Upload the CONTENTS of the project folder, including the pybrowser folder." }
+          if (!(Test-Path "pybrowser/browser.py")) { throw "pybrowser/browser.py is missing." }
+          if (!(Test-Path "pybrowser/database.py")) { throw "pybrowser/database.py is missing." }
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Verify Python package imports
+        run: |
+          python -c "import pybrowser; import pybrowser.browser; import pybrowser.database; print('PyBrowser package imports OK')"
+      - name: Build standalone application
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name PyBrowser `
+            --paths "$PWD" `
+            --hidden-import pybrowser `
+            --hidden-import pybrowser.browser `
+            --hidden-import pybrowser.database `
+            --hidden-import pybrowser.network `
+            --collect-all pybrowser `
+            --collect-all PyQt6 `
+            --collect-all PyQt6.QtWebEngineCore `
+            --collect-all PyQt6.QtWebEngineWidgets `
+            --collect-all PyQt6.QtWebChannel `
+            --hidden-import PyQt6.sip `
+            main.py
+      - name: Verify packaged modules
+        shell: pwsh
+        run: |
+          if (!(Test-Path "dist/PyBrowser/PyBrowser.exe")) { throw "PyBrowser.exe was not generated." }
+          if (!(Get-ChildItem "build/PyBrowser/warn-PyBrowser.txt" -ErrorAction SilentlyContinue)) { Write-Host "No warning report found; continuing." }
+      - name: Include database and runtime notes
+        shell: pwsh
+        run: |
+          if (Test-Path "pybrowser.sqlite3") { Copy-Item "pybrowser.sqlite3" "dist/PyBrowser/pybrowser.sqlite3" }
+          @("Run PyBrowser.exe directly.", "Keep the complete PyBrowser folder together.", "The target computer does not need Python.") | Set-Content "dist/PyBrowser/运行说明.txt" -Encoding UTF8
+      - name: Package complete Windows folder
+        shell: pwsh
+        run: Compress-Archive -Path "dist/PyBrowser/*" -DestinationPath "dist/PyBrowser-Windows-x64.zip" -Force
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: PyBrowser-Windows-x64
+          path: dist/PyBrowser-Windows-x64.zip
+          if-no-files-found: error
