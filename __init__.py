@@ -1,1 +1,0 @@
-"""PyBrowser package."""
