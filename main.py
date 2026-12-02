@@ -1,7 +1,7 @@
 import sys
 from PyQt6.QtWidgets import QApplication
 from PyQt6.QtGui import QIcon
-from pybrowser.browser import BrowserWindow
+from pybrowser.browser-new import BrowserWindow
 
 def main():
     app = QApplication(sys.argv)
